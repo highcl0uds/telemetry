@@ -1,0 +1,19 @@
+datasources:
+  datasources.yaml:
+    apiVersion: 1
+    datasources:
+      - name: Prometheus
+        uid: telemetry-prom
+        type: prometheus
+        access: proxy
+        url: http://prometheus-server
+        isDefault: true
+dashboardProviders:
+  dashboardproviders.yaml:
+    apiVersion: 1
+    providers:
+      - name: project
+        type: file
+        options: {path: /var/lib/grafana/dashboards/project}
+dashboardsConfigMaps:
+  project: telemetry-dashboards

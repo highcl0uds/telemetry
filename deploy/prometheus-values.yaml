@@ -1,0 +1,19 @@
+server:
+  retention: 1d
+  persistentVolume: {enabled: false}
+  global: {scrape_interval: 10s, evaluation_interval: 10s}
+alertmanager:
+  enabled: true
+  persistence: {enabled: false}
+prometheus-pushgateway: {enabled: false}
+prometheus-node-exporter: {enabled: false}
+kube-state-metrics: {enabled: true}
+serverFiles:
+  alerting_rules.yml:
+    groups:
+      - name: telemetry
+        rules:
+          - alert: TelemetryAnomalyBurst
+            expr: sum(increase(telemetry_anomalies_total[1m])) > 5
+            labels: {severity: warning}
+            annotations: {summary: "Более пяти аномалий за минуту"}

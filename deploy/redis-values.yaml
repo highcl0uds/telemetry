@@ -1,0 +1,27 @@
+architecture: standalone
+fullnameOverride: redis
+auth:
+  enabled: true
+  usePasswordFiles: false
+global:
+  security:
+    allowInsecureImages: true
+image:
+  registry: docker.io
+  repository: library/redis
+  tag: 7.4-alpine
+master:
+  kind: Deployment
+  updateStrategy: {type: Recreate}
+  persistence: {enabled: false}
+  command: ["redis-server"]
+  args: ["--dir", "/data", "--save", "", "--appendonly", "no", "--requirepass", "$(REDIS_PASSWORD)", "--maxmemory", "128mb", "--maxmemory-policy", "volatile-lru"]
+  customReadinessProbe:
+    tcpSocket: {port: 6379}
+    periodSeconds: 5
+  customLivenessProbe:
+    tcpSocket: {port: 6379}
+    periodSeconds: 10
+  resources:
+    requests: {cpu: 100m, memory: 64Mi}
+    limits: {cpu: "1", memory: 256Mi}

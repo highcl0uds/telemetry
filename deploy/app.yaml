@@ -1,0 +1,81 @@
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: telemetry-config
+data:
+  REDIS_ADDR: redis-master:6379
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: telemetry
+spec:
+  replicas: 2
+  selector:
+    matchLabels: {app: telemetry}
+  template:
+    metadata:
+      labels: {app: telemetry}
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8080"
+    spec:
+      containers:
+        - name: telemetry
+          image: telemetry-service:local
+          imagePullPolicy: Never
+          ports:
+            - {name: http, containerPort: 8080}
+          envFrom:
+            - configMapRef: {name: telemetry-config}
+          env:
+            - name: REDIS_PASSWORD
+              valueFrom:
+                secretKeyRef: {name: redis, key: redis-password}
+          readinessProbe:
+            httpGet: {path: /ready, port: http}
+            periodSeconds: 5
+          resources:
+            requests: {cpu: 50m, memory: 32Mi}
+            limits: {cpu: 500m, memory: 128Mi}
+---
+apiVersion: v1
+kind: Service
+metadata:
+  name: telemetry
+spec:
+  selector: {app: telemetry}
+  ports:
+    - {name: http, port: 80, targetPort: http}
+---
+apiVersion: networking.k8s.io/v1
+kind: Ingress
+metadata:
+  name: telemetry
+spec:
+  ingressClassName: nginx
+  rules:
+    - http:
+        paths:
+          - path: /analyze
+            pathType: Exact
+            backend:
+              service: {name: telemetry, port: {number: 80}}
+          - path: /metrics
+            pathType: Exact
+            backend:
+              service: {name: telemetry, port: {number: 80}}
+---
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: telemetry
+spec:
+  scaleTargetRef: {apiVersion: apps/v1, kind: Deployment, name: telemetry}
+  minReplicas: 2
+  maxReplicas: 5
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target: {type: Utilization, averageUtilization: 70}
